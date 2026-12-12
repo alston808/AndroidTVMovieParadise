@@ -27,3 +27,8 @@ captures/
 
 # OS
 .DS_Store
+
+# Local signing notes
+keystore-credentials.txt
+release.keystore
+*.aab
