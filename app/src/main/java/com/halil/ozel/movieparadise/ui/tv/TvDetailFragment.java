@@ -510,7 +510,10 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
     @Override
     public void onItemClicked(Presenter.ViewHolder itemVH, Object item,
                               RowPresenter.ViewHolder rowVH, Row row) {
-        if (item instanceof TvShow) {
+        if (item instanceof Season) {
+            // Leanback routes row clicks here, not to the chip's own OnClickListener.
+            onSeasonSelected((Season) item);
+        } else if (item instanceof TvShow) {
             TvShow clicked = (TvShow) item;
             Intent intent = MediaDetailActivity.newTvIntent(requireActivity(), clicked);
 

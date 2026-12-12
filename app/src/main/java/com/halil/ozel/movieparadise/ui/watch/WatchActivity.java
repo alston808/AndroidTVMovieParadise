@@ -43,6 +43,7 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
 
     private static final String TAG = "WatchActivity";
     private static final long SAVE_INTERVAL_MS = 10_000L;
+    private static final long FOCUS_DELAY_MS = 200L;
 
     private WebView webView;
     private FrameLayout webContainer;
@@ -171,7 +172,9 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
         loadingOverlay.setVisibility(View.VISIBLE);
         webView.setVisibility(View.VISIBLE);
         reloadButton.setVisibility(View.VISIBLE);
-        webView.loadUrl(buildUrl());
+        String url = buildUrl();
+        Log.d(TAG, "Loading " + url);
+        webView.loadUrl(url);
         // The page owns the D-pad; the reload chip is reached with Up.
         webView.post(webView::requestFocus);
     }
@@ -239,7 +242,8 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
                 }
                 loadingOverlay.setVisibility(View.GONE);
                 view.evaluateJavascript(PlayerBridge.script(), null);
-                view.requestFocus();
+                // The page keeps the D-pad; Up from it reaches the Reload chip.
+                view.postDelayed(view::requestFocus, FOCUS_DELAY_MS);
             }
 
             @Override

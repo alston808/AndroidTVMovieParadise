@@ -259,17 +259,29 @@ Run before finishing:
 - The APK reports `package name='com.example.tvflix' versionName='1.0'` and installs with `adb install -r` on a TCL Android 14 (API 34) TV over wireless ADB.
 - The app appears in the Leanback launcher and starts from it.
 - Home rows load from TMDB with posters and backdrops; D-pad right into a row, OK on a poster opens the details screen; details shows a PLAY button.
-- PLAY opens the CineSrc embed inside the app: the page loads its own "Fetching Media / Trying streaming servers" screen (Nebula, Light, Flux, Erebus) over the movie artwork, no browser chrome.
-- Back from the player returns to the details screen.
-- The headers panel stays dark and the accent is limited to the search affordance and focus rings.
-- Two defects were found and fixed this way: `WatchActivity` crashed on launch because it used `Theme.Leanback` with `AppCompatActivity` (it now has its own AppCompat theme), and the headers panel was painted solid red because the accent was set as the brand colour.
+- PLAY opens the CineSrc embed inside the app: the page loads its own "Fetching Media / Trying streaming servers" screen over the film artwork, with no browser chrome.
+- Back from the player returns to the details screen, and Back again returns to Home.
+- The Reload chip does not hold focus while the page is up. Up from the page moves the focus ring to Reload, and OK reloads the page.
+- TV details: the seasons row switches seasons (Season 2 loads its own episodes), and the episode row shows still, number, title and runtime.
+- Season 2, episode 3 pressed on the TV loads `https://cinesrc.st/embed/tv/22980?s=2&e=3&color=%23e50914&autoplay=true&autonext=true&seek=10&back=close&continueprompt=true`.
+- The last season and episode survive a restart: reopening the show and pressing PLAY went straight to season 2, episode 3.
+- Long press on a card added that title to My List, and the My List row appeared on Home with the card.
+- Settings opens, shows the active key masked, saves a new accent from the five swatches, lists the server row, and both Clear actions ask for confirmation first.
+- The Continue Watching row renders with the poster, the title, "22% watched" and an accent progress bar.
+- The headers panel stays dark and the accent is limited to the search affordance, focus rings and progress.
+
+Four defects were found and fixed this way:
+
+1. `WatchActivity` crashed on launch: it used `Theme.Leanback` with `AppCompatActivity`. It has its own AppCompat theme now.
+2. The headers panel was painted solid red because the accent was also set as the brand colour.
+3. `SettingsActivity` crashed for the same theme reason. Same fix.
+4. Season chips did nothing on OK. Leanback sends row clicks to `OnItemViewClicked`, not to the chip's own `OnClickListener`, so the season never changed. The fragment now handles `Season` clicks, and the TV switched to season 2 on the device.
 
 ### What could not be checked here
 
 - Actual video playback: the CineSrc page reached its source-selection screen, but no stream was played to the end, so the poster frame, buffering and autoplay behaviour are unverified.
-- Continue Watching being written from real playback. The save path needs `cinesrc:timeupdate` or HTML5 `timeupdate` events from a running video, which needs a real stream.
+- Continue Watching being written from real playback. The save path needs `cinesrc:timeupdate` or HTML5 `timeupdate` events from a running video, and the show used for the test never found a stream: the page stayed on "Fetching Media". The row itself was checked with one seeded entry.
 - That Back pauses the video: the command is sent to the page before the screen closes, but the page's reaction could not be observed.
-- Season 2, episode 3 on the device. The URL builder is unit tested (`PlaybackUrlTest`), but the TV episode flow was not driven on the TV.
 - The airplane-mode error card. Enabling airplane mode cut the wireless ADB link before a screenshot could be taken; the retry cards were seen when the network briefly dropped, and the same card appears in the player on `onReceivedError`.
 - The exact `postMessage` names, the `cinesrc:error` payload and whether `www.cinesrc.st` works. The bridge also listens to plain HTML5 `video` events as a fallback, and Settings switches the host back.
 - Whether the Reload chip can be reached with Up from a page that handles the D-pad itself.

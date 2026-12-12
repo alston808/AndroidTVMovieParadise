@@ -39,7 +39,9 @@
         <activity android:name="com.halil.ozel.movieparadise.ui.detail.MediaDetailActivity" />
         <activity android:name="com.halil.ozel.movieparadise.ui.detail.PersonDetailActivity" />
         <activity android:name="com.halil.ozel.movieparadise.ui.genre.GenreMoviesActivity" />
-        <activity android:name="com.halil.ozel.movieparadise.ui.settings.SettingsActivity" />
+        <activity
+            android:name="com.halil.ozel.movieparadise.ui.settings.SettingsActivity"
+            android:theme="@style/Theme.TVFlix.Panel" />
         <activity
             android:name="com.halil.ozel.movieparadise.ui.watch.WatchActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

@@ -10,6 +10,13 @@
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 
+    <!-- SettingsActivity is an AppCompatActivity too, so it also needs an AppCompat theme. -->
+    <style name="Theme.TVFlix.Panel" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/accent_color</item>
+        <item name="colorAccent">@color/accent_color</item>
+        <item name="android:windowBackground">@color/primary_dark</item>
+    </style>
+
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/primary_dark</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
