@@ -13,6 +13,10 @@ public interface MainContract {
     int TV_AIRING_TODAY = 5;
     int TV_POPULAR = 6;
     int TV_TOP_RATED = 7;
+    int MY_LIST = 8;
+    int SETTINGS = 9;
+    /** Local row, loaded from the device, so it sorts above every TMDB row. */
+    int CONTINUE_WATCHING = -1;
 
     interface View {
         void showMovieResponse(int rowId, MovieResponse response);

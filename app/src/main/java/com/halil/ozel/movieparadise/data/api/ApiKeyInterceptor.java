@@ -17,10 +17,21 @@ public final class ApiKeyInterceptor implements Interceptor {
 
     public static final String API_KEY_PARAM = "api_key";
 
+    /** Set from Settings; it replaces the build-time key until the app restarts. */
+    private static volatile String keyOverride;
+
     private final String apiKey;
 
     public ApiKeyInterceptor(@NonNull String apiKey) {
         this.apiKey = apiKey;
+    }
+
+    public static void setKeyOverride(String override) {
+        keyOverride = override == null || override.trim().isEmpty() ? null : override.trim();
+    }
+
+    public static String activeKey() {
+        return keyOverride != null ? keyOverride : "";
     }
 
     @NonNull
@@ -30,8 +41,9 @@ public final class ApiKeyInterceptor implements Interceptor {
         if (original.url().queryParameter(API_KEY_PARAM) != null) {
             return chain.proceed(original);
         }
+        String key = keyOverride != null ? keyOverride : apiKey;
         HttpUrl url = original.url().newBuilder()
-                .addQueryParameter(API_KEY_PARAM, apiKey)
+                .addQueryParameter(API_KEY_PARAM, key)
                 .build();
         return chain.proceed(original.newBuilder().url(url).build());
     }

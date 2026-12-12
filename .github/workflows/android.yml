@@ -29,7 +29,7 @@ jobs:
       - name: Build, unit tests and lint
         run: ./gradlew assembleDebug testDebugUnitTest lintDebug
         env:
-          # Optional repository secret; the bundled demo key is used without it.
+          # Optional repository secret. Without it the app builds and asks for a key in Settings.
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
 
       - name: Upload debug APK

@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.util.SparseArray;
 import android.view.View;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,10 +24,15 @@ import androidx.leanback.widget.RowPresenter;
 import com.halil.ozel.movieparadise.App;
 import com.halil.ozel.movieparadise.R;
 import com.halil.ozel.movieparadise.dagger.modules.HttpClientModule;
+import com.halil.ozel.movieparadise.data.library.ContinueItem;
+import com.halil.ozel.movieparadise.data.library.LibraryStore;
+import com.halil.ozel.movieparadise.data.library.MyListEntry;
 import com.halil.ozel.movieparadise.data.models.Movie;
 import com.halil.ozel.movieparadise.data.models.MovieResponse;
 import com.halil.ozel.movieparadise.data.models.TvShow;
 import com.halil.ozel.movieparadise.data.models.TvShowResponse;
+import com.halil.ozel.movieparadise.ui.base.AccentTheme;
+import com.halil.ozel.movieparadise.ui.base.CardLongPressListener;
 import com.halil.ozel.movieparadise.ui.base.GlideBackgroundManager;
 import com.halil.ozel.movieparadise.ui.base.TvRows;
 import com.halil.ozel.movieparadise.ui.common.RowLoadingHelper;
@@ -36,10 +42,13 @@ import com.halil.ozel.movieparadise.ui.detail.MediaDetailActivity;
 import com.halil.ozel.movieparadise.ui.movie.MovieCardView;
 import com.halil.ozel.movieparadise.ui.movie.MoviePresenter;
 import com.halil.ozel.movieparadise.ui.search.SearchActivity;
+import com.halil.ozel.movieparadise.ui.settings.SettingsActivity;
 import com.halil.ozel.movieparadise.ui.tv.TvDetailFragment;
 import com.halil.ozel.movieparadise.ui.tv.TvShowCardView;
 import com.halil.ozel.movieparadise.ui.tv.TvShowPresenter;
+import com.halil.ozel.movieparadise.ui.watch.PlaybackLauncher;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.inject.Inject;
@@ -54,6 +63,12 @@ public class MainFragment extends BrowseSupportFragment
     MainPresenter presenter;
 
     private GlideBackgroundManager glideBackgroundManager;
+    private final CardLongPressListener cardLongPressListener = this::handleCardLongPress;
+    private ContinuePresenter continuePresenter;
+    private MyListPresenter myListPresenter;
+    private MoviePresenter moviePresenter;
+    private TvShowPresenter tvPresenter;
+    private long libraryRevision = -1L;
     private Object selectedItem;
     private SparseArray<MovieRow> movieRowSparseArray;
     private SparseArray<ListRow> visibleRows;
@@ -84,10 +99,11 @@ public class MainFragment extends BrowseSupportFragment
 
         glideBackgroundManager = new GlideBackgroundManager(requireActivity());
 
+        // Leanback paints the whole headers panel with the brand colour, so it stays dark.
         setBrandColor(ContextCompat.getColor(requireContext(), R.color.primary_dark_transparent));
         setHeadersState(HEADERS_ENABLED);
         setHeadersTransitionOnBackEnabled(true);
-        setSearchAffordanceColor(ContextCompat.getColor(requireContext(), R.color.accent_color));
+        setSearchAffordanceColor(AccentTheme.current(requireContext()));
 
         setOnSearchClickedListener(v -> {
             startActivity(new Intent(requireActivity(), SearchActivity.class));
@@ -98,6 +114,7 @@ public class MainFragment extends BrowseSupportFragment
         prepareEntranceTransition();
 
         loadInitialRows();
+        libraryRevision = LibraryStore.get(requireContext()).revision();
     }
 
     /**
@@ -121,8 +138,19 @@ public class MainFragment extends BrowseSupportFragment
         visibleRows = new SparseArray<>();
         rowLoadingHelpers = new SparseArray<>();
 
-        MoviePresenter moviePresenter = new MoviePresenter();
-        TvShowPresenter tvPresenter = new TvShowPresenter();
+        continuePresenter = new ContinuePresenter();
+        myListPresenter = new MyListPresenter();
+        moviePresenter = new MoviePresenter();
+        tvPresenter = new TvShowPresenter();
+
+        continuePresenter.setCardLongPressListener(cardLongPressListener);
+        myListPresenter.setCardLongPressListener(cardLongPressListener);
+        moviePresenter.setCardLongPressListener(cardLongPressListener);
+        tvPresenter.setCardLongPressListener(cardLongPressListener);
+
+        movieRowSparseArray.put(MainContract.CONTINUE_WATCHING,
+                newMovieRow(MainContract.CONTINUE_WATCHING, getString(R.string.row_continue_watching),
+                        continuePresenter, ContinueItem.class));
 
         movieRowSparseArray.put(MainContract.NOW_PLAYING,
                 newMovieRow(MainContract.NOW_PLAYING, getString(R.string.row_now_playing), moviePresenter, Movie.class));
@@ -140,14 +168,21 @@ public class MainFragment extends BrowseSupportFragment
                 newMovieRow(MainContract.TV_POPULAR, getString(R.string.row_tv_popular), tvPresenter, TvShow.class));
         movieRowSparseArray.put(MainContract.TV_TOP_RATED,
                 newMovieRow(MainContract.TV_TOP_RATED, getString(R.string.row_tv_top_rated), tvPresenter, TvShow.class));
+        movieRowSparseArray.put(MainContract.MY_LIST,
+                newMovieRow(MainContract.MY_LIST, getString(R.string.row_my_list),
+                        myListPresenter, Movie.class, TvShow.class));
+        movieRowSparseArray.put(MainContract.SETTINGS,
+                newMovieRow(MainContract.SETTINGS, getString(R.string.settings),
+                        new SettingsCardPresenter(), SettingsItem.class));
     }
 
-    private MovieRow newMovieRow(int id, String title, Presenter contentPresenter, Class<?> contentClass) {
+    private MovieRow newMovieRow(int id, String title, Presenter contentPresenter, Class<?>... contentClasses) {
         RowLoadingHelper helper = new RowLoadingHelper();
         rowLoadingHelpers.put(id, helper);
         return new MovieRow()
                 .setId(id)
-                .setAdapter(new ArrayObjectAdapter(helper.createSelector(contentPresenter, contentClass)))
+                .setAdapter(new ArrayObjectAdapter(
+                        helper.createSelector(contentPresenter, contentClasses)))
                 .setTitle(title)
                 .setPage(1);
     }
@@ -182,6 +217,12 @@ public class MainFragment extends BrowseSupportFragment
     }
 
     private void loadNextPage(int rowId) {
+        if (rowId == MainContract.CONTINUE_WATCHING
+                || rowId == MainContract.MY_LIST
+                || rowId == MainContract.SETTINGS) {
+            loadLocalRow(rowId);
+            return;
+        }
         MovieRow row = movieRowSparseArray.get(rowId);
         if (row == null || row.isLoading() || row.isExhausted()) {
             return;
@@ -418,7 +459,99 @@ public class MainFragment extends BrowseSupportFragment
         if (selectedItem != null) {
             updateBackground(selectedItem);
         }
+        setSearchAffordanceColor(AccentTheme.current(requireContext()));
+        refreshLocalRowsIfChanged();
         restoreSelectionIfNeeded();
+    }
+
+    private void refreshLocalRowsIfChanged() {
+        long revision = LibraryStore.get(requireContext()).revision();
+        if (revision == libraryRevision) {
+            return;
+        }
+        libraryRevision = revision;
+        loadLocalRow(MainContract.CONTINUE_WATCHING);
+        loadLocalRow(MainContract.MY_LIST);
+    }
+
+    /** Loads a row that comes from the device instead of TMDB. */
+    private void loadLocalRow(int rowId) {
+        MovieRow row = movieRowSparseArray.get(rowId);
+        RowLoadingHelper helper = helperFor(rowId);
+        if (row == null || helper == null) {
+            return;
+        }
+        helper.clearLoading(row.getAdapter());
+        helper.clearState(row.getAdapter());
+        row.getAdapter().clear();
+
+        List<Object> items = localItems(rowId);
+        for (Object item : items) {
+            row.getAdapter().add(item);
+        }
+        row.setPage(1);
+        row.setLoading(false);
+        row.setError(false);
+        row.setExhausted(true);
+
+        if (items.isEmpty()) {
+            row.setHasShownContent(false);
+            removeVisibleRow(rowId);
+            return;
+        }
+        row.setHasShownContent(true);
+        addVisibleRowIfNeeded(row);
+        if (!entranceTransitionStarted) {
+            startEntranceTransition();
+            entranceTransitionStarted = true;
+        }
+    }
+
+    private List<Object> localItems(int rowId) {
+        List<Object> items = new ArrayList<>();
+        LibraryStore store = LibraryStore.get(requireContext());
+        if (rowId == MainContract.CONTINUE_WATCHING) {
+            items.addAll(store.getContinueWatching());
+        } else if (rowId == MainContract.MY_LIST) {
+            for (MyListEntry entry : store.getMyList()) {
+                if (entry != null && entry.item() != null) {
+                    items.add(entry.item());
+                }
+            }
+        } else if (rowId == MainContract.SETTINGS) {
+            items.add(SettingsItem.get());
+        }
+        return items;
+    }
+
+    private void handleCardLongPress(Object item) {
+        if (item instanceof Movie) {
+            Movie movie = (Movie) item;
+            MyListEntry entry = MyListEntry.of(movie);
+            boolean added = LibraryStore.get(requireContext()).toggleMyList(entry);
+            toast(getString(added ? R.string.my_list_added : R.string.my_list_removed,
+                    movie.getTitle()));
+            loadLocalRow(MainContract.MY_LIST);
+        } else if (item instanceof TvShow) {
+            TvShow show = (TvShow) item;
+            MyListEntry entry = MyListEntry.of(show);
+            boolean added = LibraryStore.get(requireContext()).toggleMyList(entry);
+            toast(getString(added ? R.string.my_list_added : R.string.my_list_removed,
+                    show.getName()));
+            loadLocalRow(MainContract.MY_LIST);
+        } else if (item instanceof ContinueItem) {
+            ContinueItem continueItem = (ContinueItem) item;
+            LibraryStore.get(requireContext())
+                    .removeProgress(continueItem.mediaType, continueItem.tmdbId);
+            toast(getString(R.string.continue_removed, continueItem.title));
+            loadLocalRow(MainContract.CONTINUE_WATCHING);
+        }
+    }
+
+    private void toast(String message) {
+        if (message != null) {
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override
@@ -489,6 +622,17 @@ public class MainFragment extends BrowseSupportFragment
     public void onItemClicked(Presenter.ViewHolder itemVH, Object item,
                               RowPresenter.ViewHolder rowVH, Row row) {
         if (item instanceof UiStateItem.Error || item instanceof UiStateItem.Retry) {
+            return;
+        }
+        if (item instanceof ContinueItem) {
+            Intent intent = PlaybackLauncher.resume(requireActivity(), (ContinueItem) item);
+            if (intent != null) {
+                startActivity(intent);
+            }
+            return;
+        }
+        if (item instanceof SettingsItem) {
+            startActivity(new Intent(requireActivity(), SettingsActivity.class));
             return;
         }
         if (item instanceof Movie) {

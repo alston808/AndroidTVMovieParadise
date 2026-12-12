@@ -25,7 +25,11 @@ public class MovieCardView extends BindableCardView<Movie> {
 
     @Override
     protected void bind(Movie movie) {
-        String posterPath = movie.getPosterPath();
+        showPosterAndTitle(movie.getPosterPath(), movie.getTitle());
+    }
+
+    /** Shared with the mixed My List row, which shows movies and TV shows in one row. */
+    public void showPosterAndTitle(String posterPath, String title) {
         if (posterPath == null || posterPath.isEmpty()) {
             Glide.with(getContext())
                     .load(R.drawable.popcorn)
@@ -38,7 +42,8 @@ public class MovieCardView extends BindableCardView<Movie> {
                     .error(R.drawable.popcorn)
                     .into(posterImageView);
         }
-        titleTextView.setText(movie.getTitle());
+        titleTextView.setText(title);
+        setContentDescription(title);
     }
 
     void unbind() {

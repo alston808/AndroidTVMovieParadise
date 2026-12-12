@@ -11,6 +11,7 @@ import com.halil.ozel.movieparadise.data.models.VideoResponse;
 import com.halil.ozel.movieparadise.data.models.Person;
 import com.halil.ozel.movieparadise.data.models.PersonImagesResponse;
 import com.halil.ozel.movieparadise.data.models.MovieCreditsResponse;
+import com.halil.ozel.movieparadise.data.models.SeasonResponse;
 import com.halil.ozel.movieparadise.data.models.WatchProvidersResponse;
 
 import retrofit2.http.GET;
@@ -47,6 +48,10 @@ public interface TheMovieDbAPI {
     @GET(HttpClientModule.TV + "{id}")
     Observable<TvShow> getTvShowDetails(
             @Path("id") String tvShowId);
+
+    @GET(HttpClientModule.TV + "{id}/season/{season}")
+    Observable<SeasonResponse> getTvSeason(@Path("id") String tvShowId,
+                                           @Path("season") int seasonNumber);
 
     @GET(HttpClientModule.TV + "{id}/credits")
     Observable<CreditsResponse> getTvCredits(@Path("id") String tvShowId);

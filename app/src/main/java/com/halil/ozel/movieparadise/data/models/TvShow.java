@@ -67,6 +67,7 @@ public class TvShow implements Parcelable {
     private String tagline;
     private String type;
     private List<WatchProvider> watchProviders;
+    private List<Season> seasons;
 
     public TvShow() {
     }
@@ -183,6 +184,10 @@ public class TvShow implements Parcelable {
 
     public List<WatchProvider> getWatchProviders() {
         return watchProviders;
+    }
+
+    public List<Season> getSeasons() {
+        return seasons;
     }
 
     public void setWatchProviders(List<WatchProvider> watchProviders) {

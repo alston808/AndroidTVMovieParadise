@@ -2,10 +2,9 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-// A shared demo TMDB key is bundled so the app runs straight after cloning. Replace it with
-// your own through (in order) a Gradle property, local.properties, or the environment.
-// See README > Getting Started.
-def defaultTmdbApiKey = '45dfdbd49fa1f1da1f5b75fd60217433'
+// No TMDB key is stored in the repository. Provide your own through (in order) a Gradle
+// property, local.properties, or the environment, or paste one in Settings at runtime.
+// See README > TMDB key.
 def localProperties = new Properties()
 def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
@@ -14,20 +13,39 @@ if (localPropertiesFile.exists()) {
 def tmdbApiKey = (providers.gradleProperty('TMDB_API_KEY').orNull
         ?: localProperties.getProperty('TMDB_API_KEY')
         ?: providers.environmentVariable('TMDB_API_KEY').orNull
-        ?: defaultTmdbApiKey).trim()
+        ?: '').trim()
+
+// Optional release signing. The Gradle release workflow decodes a keystore and exports
+// these variables; a local build without them still works (release stays unsigned).
+def releaseKeystore = System.getenv('KEYSTORE_FILE')
+def releaseStorePassword = System.getenv('KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('KEY_ALIAS')
+def releaseKeyPassword = System.getenv('KEY_PASSWORD')
+def hasReleaseSigning = releaseKeystore != null && new File(releaseKeystore).exists()
 
 android {
     namespace 'com.halil.ozel.movieparadise'
     compileSdk 37
 
     defaultConfig {
-        applicationId 'com.halil.ozel.movieparadise'
+        applicationId 'com.example.tvflix'
         minSdk 24
         targetSdk 36
-        versionCode 6
-        versionName '1.6'
+        versionCode 1
+        versionName '1.0'
 
         buildConfigField 'String', 'TMDB_API_KEY', "\"${tmdbApiKey}\""
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -35,6 +53,9 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 

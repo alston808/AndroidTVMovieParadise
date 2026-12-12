@@ -44,12 +44,12 @@ import com.halil.ozel.movieparadise.data.models.Genre;
 import com.halil.ozel.movieparadise.data.models.Movie;
 import com.halil.ozel.movieparadise.data.models.MovieDetails;
 import com.halil.ozel.movieparadise.data.models.PaletteColors;
-import com.halil.ozel.movieparadise.data.models.VideoResponse;
 import com.halil.ozel.movieparadise.data.models.WatchProvider;
 import com.halil.ozel.movieparadise.data.models.WatchProvidersResponse;
 import com.halil.ozel.movieparadise.ui.base.PaletteUtils;
 import com.halil.ozel.movieparadise.ui.base.TvRows;
 import com.halil.ozel.movieparadise.ui.common.RowLoadingHelper;
+import com.halil.ozel.movieparadise.ui.watch.PlaybackLauncher;
 import com.halil.ozel.movieparadise.ui.movie.MovieCardView;
 import com.halil.ozel.movieparadise.ui.movie.MoviePresenter;
 import com.halil.ozel.movieparadise.ui.genre.GenreMoviesActivity;
@@ -109,7 +109,6 @@ public class DetailFragment extends DetailsSupportFragment
     private ListRow castRow;
     private ListRow mRecommendationsRow;
     private final DetailTagRowsHelper tagRowsHelper = new DetailTagRowsHelper(this::openGenreMovies);
-    private String youtubeID;
     private boolean detailsLoadFailed;
     private final CompositeDisposable disposables = new CompositeDisposable();
 
@@ -162,9 +161,10 @@ public class DetailFragment extends DetailsSupportFragment
 
         customDetailPresenter.setOnActionClickedListener(action -> {
             int actionId = (int) action.getId();
-            if (actionId == TrailerHelper.ACTION_TRAILER && youtubeID != null && getActivity() != null) {
-                startActivity(TrailerHelper.createPlayerIntent(requireActivity(), youtubeID));
-            } else if (actionId == TrailerHelper.ACTION_RETRY_DETAILS) {
+            if (actionId == PlaybackLauncher.ACTION_PLAY
+                    && movie != null && movie.getId() != null && getActivity() != null) {
+                startActivity(PlaybackLauncher.forMovie(requireActivity(), movie));
+            } else if (actionId == PlaybackLauncher.ACTION_RETRY_DETAILS) {
                 detailsLoadFailed = false;
                 fetchMovieDetails();
             }
@@ -185,7 +185,6 @@ public class DetailFragment extends DetailsSupportFragment
         arrayObjectAdapter.add(detailsOverviewRow);
         loadImage(HttpClientModule.POSTER_URL + movie.getPosterPath());
         fetchMovieDetails();
-        fetchVideos();
         fetchWatchProviders();
     }
 
@@ -351,18 +350,6 @@ public class DetailFragment extends DetailsSupportFragment
                         }));
     }
 
-    private void fetchVideos() {
-        disposables.add(theMovieDbAPI.getMovieVideos(movie.getId())
-                .subscribeOn(Schedulers.io())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(this::handleVideoResponse, e -> Log.e(TAG, "fetchVideos error", e)));
-    }
-
-    private void handleVideoResponse(VideoResponse response) {
-        youtubeID = TrailerHelper.findYoutubeTrailerId(response);
-        updateOverviewActions();
-    }
-
     private void updateOverviewActions() {
         if (detailsOverviewRow == null) {
             return;
@@ -370,14 +357,14 @@ public class DetailFragment extends DetailsSupportFragment
         SparseArrayObjectAdapter adapter = new SparseArrayObjectAdapter();
         boolean hasActions = false;
 
-        if (youtubeID != null) {
-            adapter.set(TrailerHelper.ACTION_TRAILER,
-                    new Action(TrailerHelper.ACTION_TRAILER, getString(R.string.watch_trailer)));
+        if (movie != null && movie.getId() != null) {
+            adapter.set(PlaybackLauncher.ACTION_PLAY,
+                    new Action(PlaybackLauncher.ACTION_PLAY, getString(R.string.play_action)));
             hasActions = true;
         }
         if (detailsLoadFailed) {
-            adapter.set(TrailerHelper.ACTION_RETRY_DETAILS,
-                    new Action(TrailerHelper.ACTION_RETRY_DETAILS, getString(R.string.retry_action)));
+            adapter.set(PlaybackLauncher.ACTION_RETRY_DETAILS,
+                    new Action(PlaybackLauncher.ACTION_RETRY_DETAILS, getString(R.string.retry_action)));
             hasActions = true;
         }
 

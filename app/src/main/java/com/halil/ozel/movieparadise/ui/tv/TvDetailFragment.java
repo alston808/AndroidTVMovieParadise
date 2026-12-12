@@ -32,11 +32,14 @@ import com.bumptech.glide.request.transition.Transition;
 import com.halil.ozel.movieparadise.App;
 import com.halil.ozel.movieparadise.R;
 import com.halil.ozel.movieparadise.data.api.TheMovieDbAPI;
+import com.halil.ozel.movieparadise.data.library.LibraryStore;
 import com.halil.ozel.movieparadise.data.models.CastMember;
 import com.halil.ozel.movieparadise.data.models.CreditsResponse;
 import com.halil.ozel.movieparadise.dagger.modules.HttpClientModule;
+import com.halil.ozel.movieparadise.data.models.Episode;
+import com.halil.ozel.movieparadise.data.models.Season;
+import com.halil.ozel.movieparadise.data.models.SeasonResponse;
 import com.halil.ozel.movieparadise.data.models.TvShow;
-import com.halil.ozel.movieparadise.data.models.VideoResponse;
 import com.halil.ozel.movieparadise.data.models.WatchProvider;
 import com.halil.ozel.movieparadise.ui.common.RowLoadingHelper;
 import com.halil.ozel.movieparadise.ui.base.TvRows;
@@ -48,8 +51,8 @@ import com.halil.ozel.movieparadise.ui.detail.PersonPresenter;
 import com.halil.ozel.movieparadise.ui.detail.DetailTagRowsHelper;
 import com.halil.ozel.movieparadise.ui.detail.RecommendationRowHelper;
 import com.halil.ozel.movieparadise.ui.detail.TagListRow;
-import com.halil.ozel.movieparadise.ui.detail.TrailerHelper;
 import com.halil.ozel.movieparadise.ui.detail.WatchProvidersHelper;
+import com.halil.ozel.movieparadise.ui.watch.PlaybackLauncher;
 
 import java.util.List;
 
@@ -103,7 +106,16 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
     private ListRow castRow;
     private ListRow recommendationsRow;
     private final DetailTagRowsHelper tagRowsHelper = new DetailTagRowsHelper(null);
-    private String youtubeID;
+    private final SeasonChipPresenter seasonChipPresenter =
+            new SeasonChipPresenter(this::onSeasonSelected);
+    private final ArrayObjectAdapter seasonsAdapter = new ArrayObjectAdapter(seasonChipPresenter);
+    private final EpisodePresenter episodePresenter = new EpisodePresenter();
+    private final RowLoadingHelper episodesLoadingHelper = new RowLoadingHelper();
+    private final ArrayObjectAdapter episodesAdapter = new ArrayObjectAdapter(
+            episodesLoadingHelper.createSelector(episodePresenter, Episode.class));
+    private ListRow seasonsRow;
+    private ListRow episodesRow;
+    private int currentSeason = 1;
     private final CompositeDisposable disposables = new CompositeDisposable();
     private final CustomTarget<Drawable> mGlideDrawableSimpleTarget = new CustomTarget<Drawable>() {
         @Override
@@ -134,6 +146,7 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
         }
         tvShow = BundleCompat.getParcelable(getArguments(), TvShow.class.getSimpleName(), TvShow.class);
         setUpAdapter();
+        setUpSeasonRows();
         setUpDetailsOverviewRow();
         setupCastRow();
         setupRecommendationsRow();
@@ -150,8 +163,10 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
 
         customDetailPresenter.setOnActionClickedListener(action -> {
             int actionId = (int) action.getId();
-            if (actionId == TrailerHelper.ACTION_TRAILER && youtubeID != null && getActivity() != null) {
-                startActivity(TrailerHelper.createPlayerIntent(requireActivity(), youtubeID));
+            if (actionId == PlaybackLauncher.ACTION_PLAY && getActivity() != null) {
+                playCurrentEpisode();
+            } else if (actionId == PlaybackLauncher.ACTION_RETRY_DETAILS) {
+                fetchTvShowDetails();
             }
         });
 
@@ -168,23 +183,124 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
         arrayObjectAdapter.add(detailsOverviewRow);
         loadImage(HttpClientModule.POSTER_URL + tvShow.getPosterPath());
         fetchTvShowDetails();
-        fetchVideos();
         fetchWatchProviders();
     }
 
-    private void fetchVideos() {
+    private void setUpSeasonRows() {
+        seasonsRow = new TagListRow(
+                new HeaderItem(200L, getString(R.string.seasons_label)), seasonsAdapter);
+        episodesRow = new ListRow(
+                new HeaderItem(201L, getString(R.string.episodes_label)), episodesAdapter);
+    }
+
+    /** Builds the season chips and loads the season the user watched last. */
+    private void bindSeasons(TvShow show) {
+        seasonsAdapter.clear();
+        if (show != null && show.getSeasons() != null) {
+            for (Season season : show.getSeasons()) {
+                if (season != null && season.isPlayable()) {
+                    seasonsAdapter.add(season);
+                }
+            }
+        }
+        if (seasonsAdapter.size() == 0 || tvShow == null || tvShow.getId() == null) {
+            removeRow(seasonsRow);
+            removeRow(episodesRow);
+            return;
+        }
+        int saved = LibraryStore.get(requireContext()).getLastSeason(tvShow.getId(), 1);
+        int season = pickSeason(saved);
+
+        int anchor = arrayObjectAdapter.indexOf(castRow);
+        if (anchor < 0) {
+            anchor = arrayObjectAdapter.size();
+        }
+        insertRow(seasonsRow, anchor);
+        insertRow(episodesRow, anchor + 1);
+        selectSeason(season);
+    }
+
+    private int pickSeason(int wanted) {
+        for (int i = 0; i < seasonsAdapter.size(); i++) {
+            Season season = (Season) seasonsAdapter.get(i);
+            if (season.getSeasonNumber() == wanted) {
+                return wanted;
+            }
+        }
+        return seasonsAdapter.size() > 0
+                ? ((Season) seasonsAdapter.get(0)).getSeasonNumber() : 1;
+    }
+
+    private void onSeasonSelected(Season season) {
+        if (season == null || season.getSeasonNumber() == currentSeason) {
+            return;
+        }
+        selectSeason(season.getSeasonNumber());
+    }
+
+    private void selectSeason(int seasonNumber) {
+        currentSeason = seasonNumber;
+        seasonChipPresenter.setSelectedSeason(seasonNumber);
+        if (seasonsAdapter.size() > 0) {
+            seasonsAdapter.notifyArrayItemRangeChanged(0, seasonsAdapter.size());
+        }
+        loadEpisodes(seasonNumber);
+    }
+
+    private void loadEpisodes(int seasonNumber) {
         if (tvShow == null || tvShow.getId() == null) {
             return;
         }
-        disposables.add(theMovieDbAPI.getTvVideos(tvShow.getId())
+        episodesAdapter.clear();
+        episodePresenter.setSeasonNumber(seasonNumber);
+        episodesLoadingHelper.showInitialLoading(episodesAdapter, 3);
+        disposables.add(theMovieDbAPI.getTvSeason(tvShow.getId(), seasonNumber)
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(this::handleVideoResponse, e -> Log.e(TAG, "fetchVideos error", e)));
+                .subscribe(this::bindEpisodes, e -> {
+                    Log.e(TAG, "loadEpisodes error", e);
+                    episodesLoadingHelper.clearLoading(episodesAdapter);
+                    episodesLoadingHelper.showError(episodesAdapter,
+                            getString(R.string.error_network),
+                            () -> loadEpisodes(seasonNumber));
+                }));
     }
 
-    private void handleVideoResponse(VideoResponse response) {
-        youtubeID = TrailerHelper.findYoutubeTrailerId(response);
-        updateOverviewActions();
+    private void bindEpisodes(SeasonResponse response) {
+        episodesLoadingHelper.clearLoading(episodesAdapter);
+        episodesLoadingHelper.clearState(episodesAdapter);
+        episodesAdapter.clear();
+        List<Episode> episodes = response == null ? null : response.getEpisodes();
+        if (episodes == null || episodes.isEmpty()) {
+            episodesLoadingHelper.showEmpty(episodesAdapter, getString(R.string.empty_row));
+            return;
+        }
+        for (Episode episode : episodes) {
+            if (episode != null) {
+                episodesAdapter.add(episode);
+            }
+        }
+    }
+
+    private void insertRow(ListRow row, int index) {
+        if (row == null) {
+            return;
+        }
+        int existing = arrayObjectAdapter.indexOf(row);
+        if (existing >= 0) {
+            arrayObjectAdapter.removeItems(existing, 1);
+        }
+        int safeIndex = Math.max(0, Math.min(index, arrayObjectAdapter.size()));
+        arrayObjectAdapter.add(safeIndex, row);
+    }
+
+    private void playCurrentEpisode() {
+        if (tvShow == null || tvShow.getId() == null) {
+            return;
+        }
+        int episode = LibraryStore.get(requireContext()).getLastEpisode(tvShow.getId(), 1);
+        startActivity(PlaybackLauncher.forEpisode(requireActivity(), tvShow.getId(),
+                tvShow.getName(), tvShow.getPosterPath(), currentSeason, episode));
     }
 
     private void fetchWatchProviders() {
@@ -214,15 +330,12 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
         if (detailsOverviewRow == null) {
             return;
         }
-        if (youtubeID == null) {
-            detailsOverviewRow.setActionsAdapter(null);
-            notifyOverviewRowChanged();
-            return;
-        }
         SparseArrayObjectAdapter adapter = new SparseArrayObjectAdapter();
-        adapter.set(TrailerHelper.ACTION_TRAILER,
-                new Action(TrailerHelper.ACTION_TRAILER, getString(R.string.watch_trailer)));
-        detailsOverviewRow.setActionsAdapter(adapter);
+        if (tvShow != null && tvShow.getId() != null) {
+            adapter.set(PlaybackLauncher.ACTION_PLAY,
+                    new Action(PlaybackLauncher.ACTION_PLAY, getString(R.string.play_action)));
+        }
+        detailsOverviewRow.setActionsAdapter(adapter.size() == 0 ? null : adapter);
         notifyOverviewRowChanged();
     }
 
@@ -354,6 +467,7 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
         notifyDetailsChanged();
         refreshTagRows();
         updateOverviewActions();
+        bindSeasons(tvShow);
     }
 
     private int getCastRowInsertIndex() {
@@ -409,6 +523,12 @@ public class TvDetailFragment extends DetailsSupportFragment implements OnItemVi
             } else {
                 startActivity(intent);
             }
+        } else if (item instanceof Episode) {
+            Episode episode = (Episode) item;
+            LibraryStore.get(requireContext())
+                    .saveLastEpisode(tvShow.getId(), currentSeason, episode.getEpisodeNumber());
+            startActivity(PlaybackLauncher.forEpisode(requireActivity(), tvShow.getId(),
+                    tvShow.getName(), tvShow.getPosterPath(), currentSeason, episode));
         } else if (item instanceof CastMember) {
             CastMember cast = (CastMember) item;
             Intent intent = new Intent(getActivity(), PersonDetailActivity.class);

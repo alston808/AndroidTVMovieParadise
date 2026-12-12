@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Paradise</string>
+    <string name="app_name" translatable="false">TVFlix</string>
     <string name="under" translatable="false">-</string>
 
     <!-- Home rows -->
@@ -11,6 +11,8 @@
     <string name="row_tv_airing_today">Airing Today</string>
     <string name="row_tv_popular">Popular TV</string>
     <string name="row_tv_top_rated">Top Rated TV</string>
+    <string name="row_continue_watching">Continue Watching</string>
+    <string name="row_my_list">My List</string>
     <string name="press_back_again_to_exit">Press back again to exit</string>
 
     <!-- Detail -->
@@ -21,9 +23,25 @@
     <string name="recommendations_label">Recommendations</string>
     <string name="movies_label">Movies</string>
     <string name="series_label">Series</string>
-    <string name="watch_trailer">WATCH TRAILER</string>
+    <string name="play_action">PLAY</string>
     <string name="biography_label">Biography</string>
     <string name="poster_content_description">Poster</string>
+
+    <!-- Seasons and episodes -->
+    <string name="seasons_label">Seasons</string>
+    <string name="episodes_label">Episodes</string>
+    <string name="season_chip">Season %1$d</string>
+    <string name="episode_number_chip">S%1$d E%2$d</string>
+    <string name="episode_untitled">Untitled episode</string>
+    <string name="episode_runtime">%1$d min</string>
+    <string name="episode_still_content_description">Episode still</string>
+
+    <!-- Continue Watching and My List -->
+    <string name="continue_percent">%1$d%% watched</string>
+    <string name="continue_subtitle_time">%1$s · %2$d min left</string>
+    <string name="my_list_added">%1$s added to My List</string>
+    <string name="my_list_removed">%1$s removed from My List</string>
+    <string name="continue_removed">%1$s removed from Continue Watching</string>
 
     <!-- Loading, empty and error states -->
     <string name="error_network">Connection error</string>
@@ -36,9 +54,40 @@
     <string name="search_results_label">Search Results</string>
     <string name="search_title">Search Movies</string>
 
-    <!-- Trailer player -->
-    <string name="player_error">Couldn\'t load the trailer</string>
-    <string name="player_loading">Loading trailer…</string>
-    <string name="player_go_back">Go Back</string>
-    <string name="player_open_youtube">Open in YouTube</string>
+    <!-- Watch activity -->
+    <string name="watch_loading">Loading player…</string>
+    <string name="watch_error_title">Playback failed</string>
+    <string name="watch_error_body">The player did not load. Check your connection and try again.</string>
+    <string name="watch_error_no_id">This title has no ID, so it cannot be played.</string>
+    <string name="watch_retry">Try again</string>
+    <string name="watch_reload">Reload</string>
+    <string name="watch_back">Back</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="settings_glyph" translatable="false">⚙</string>
+    <string name="settings_tmdb_title">TMDB key</string>
+    <string name="settings_tmdb_none">No TMDB key is built in.</string>
+    <string name="settings_tmdb_status">Active key: %1$s</string>
+    <string name="settings_key_hint">Paste a TMDB v3 key</string>
+    <string name="settings_save_key">Save key</string>
+    <string name="settings_use_build_key">Use build key</string>
+    <string name="settings_key_saved">TMDB key saved</string>
+    <string name="settings_key_invalid">That is not a TMDB v3 key (32 hex characters)</string>
+    <string name="settings_key_cleared">Using the build key again</string>
+    <string name="settings_accent_title">Accent colour</string>
+    <string name="settings_accent_body">The accent marks focus and Play.</string>
+    <string name="settings_accent_swatch">Accent colour %1$d</string>
+    <string name="settings_server_title">Server</string>
+    <string name="settings_server_off">Embed host: cinesrc.st (default)</string>
+    <string name="settings_server_on">Embed host: www.cinesrc.st (alternate)</string>
+    <string name="settings_data_title">Data</string>
+    <string name="settings_clear_history">Clear Continue Watching</string>
+    <string name="settings_clear_my_list">Clear My List</string>
+    <string name="settings_clear_history_confirm">Remove every title from Continue Watching?</string>
+    <string name="settings_clear_my_list_confirm">Remove every title from My List?</string>
+    <string name="settings_confirm">Clear</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_cleared">Cleared</string>
+    <string name="settings_casting_note">Casting is not supported on this device. Use the TV\'s own screen mirroring.</string>
 </resources>

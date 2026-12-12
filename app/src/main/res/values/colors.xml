@@ -2,17 +2,21 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <color name="primary_dark">#080B12</color>
     <color name="primary_dark_transparent">#D9080B12</color>
-    <color name="accent_color">#00E0A4</color>
+    <!-- One accent for focus and Play only. -->
+    <color name="accent_color">#E50914</color>
     <!-- Overrides Leanback's default cyan focus colour with a neutral white glow. -->
     <color name="lb_default_brand_color" tools:override="true" tools:ignore="UnusedResources">#F2F4F8</color>
     <color name="focus_ring">#F2F4F8</color>
     <color name="black">#000000</color>
     <color name="white">#FFFFFF</color>
+    <color name="text_primary">#F6F2EA</color>
     <color name="card_scrim_start">#00000000</color>
     <color name="card_scrim_end">#F5080B12</color>
     <color name="details_surface">#EA141A24</color>
     <color name="details_surface_stroke">#33FFFFFF</color>
     <color name="genre_chip_background">#CC111820</color>
-    <color name="text_secondary">#CCFFFFFF</color>
+    <color name="episode_card_background">#141A24</color>
+    <color name="progress_track">#33FFFFFF</color>
+    <color name="text_secondary">#CCE8E2D6</color>
     <color name="rating_gold">#FFD700</color>
 </resources>

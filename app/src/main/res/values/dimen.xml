@@ -6,6 +6,10 @@
     <dimen name="poster_card_height">282dp</dimen>
     <dimen name="half_padding">8dp</dimen>
     <dimen name="full_padding">16dp</dimen>
+    <dimen name="min_touch_target">48dp</dimen>
+    <dimen name="chip_vertical_padding">12dp</dimen>
+    <dimen name="episode_card_width">320dp</dimen>
+    <dimen name="episode_card_height">180dp</dimen>
 
     <!-- Overrides the Leanback details card height. -->
     <dimen name="lb_details_v2_card_height" tools:override="true" tools:ignore="UnusedResources">430dp</dimen>

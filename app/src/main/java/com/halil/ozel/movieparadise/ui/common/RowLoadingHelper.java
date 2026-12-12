@@ -15,8 +15,14 @@ public class RowLoadingHelper {
     private int loadingCount;
 
     public PresenterSelector createSelector(Presenter contentPresenter, Class<?> contentClass) {
+        return createSelector(contentPresenter, new Class<?>[]{contentClass});
+    }
+
+    public PresenterSelector createSelector(Presenter contentPresenter, Class<?>... contentClasses) {
         ClassPresenterSelector selector = new ClassPresenterSelector();
-        selector.addClassPresenter(contentClass, contentPresenter);
+        for (Class<?> contentClass : contentClasses) {
+            selector.addClassPresenter(contentClass, contentPresenter);
+        }
         selector.addClassPresenter(UiStateItem.Loading.class, loadingPresenter);
         selector.addClassPresenter(UiStateItem.Error.class, statePresenter);
         selector.addClassPresenter(UiStateItem.Retry.class, statePresenter);

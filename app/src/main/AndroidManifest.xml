@@ -12,17 +12,6 @@
         android:name="android.software.leanback"
         android:required="true" />
 
-    <!-- Package visibility (API 30+): lets the trailer screen hand off to YouTube or a browser. -->
-    <queries>
-        <package android:name="com.google.android.youtube.tv" />
-        <package android:name="com.google.android.youtube" />
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="https" />
-        </intent>
-    </queries>
-
     <application
         android:name=".App"
         android:allowBackup="true"
@@ -34,7 +23,7 @@
 
         <!-- TV apps are landscape-only; the lock is what the Leanback launcher expects. -->
         <activity
-            android:name=".ui.main.MainActivity"
+            android:name="com.halil.ozel.movieparadise.ui.main.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="landscape"
@@ -46,14 +35,17 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.search.SearchActivity" />
-        <activity android:name=".ui.detail.MediaDetailActivity" />
-        <activity android:name=".ui.detail.PersonDetailActivity" />
-        <activity android:name=".ui.genre.GenreMoviesActivity" />
+        <activity android:name="com.halil.ozel.movieparadise.ui.search.SearchActivity" />
+        <activity android:name="com.halil.ozel.movieparadise.ui.detail.MediaDetailActivity" />
+        <activity android:name="com.halil.ozel.movieparadise.ui.detail.PersonDetailActivity" />
+        <activity android:name="com.halil.ozel.movieparadise.ui.genre.GenreMoviesActivity" />
+        <activity android:name="com.halil.ozel.movieparadise.ui.settings.SettingsActivity" />
         <activity
-            android:name=".ui.player.PlayerActivity"
+            android:name="com.halil.ozel.movieparadise.ui.watch.WatchActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:hardwareAccelerated="true"
             android:screenOrientation="landscape"
+            android:theme="@style/Theme.TVFlix.Watch"
             tools:ignore="DiscouragedApi" />
     </application>
 

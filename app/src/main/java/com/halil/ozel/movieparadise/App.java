@@ -6,6 +6,8 @@ import com.halil.ozel.movieparadise.dagger.components.ApplicationComponent;
 import com.halil.ozel.movieparadise.dagger.components.DaggerApplicationComponent;
 import com.halil.ozel.movieparadise.dagger.modules.ApplicationModule;
 import com.halil.ozel.movieparadise.dagger.modules.HttpClientModule;
+import com.halil.ozel.movieparadise.data.api.ApiKeyInterceptor;
+import com.halil.ozel.movieparadise.data.library.LibraryStore;
 
 public class App extends Application {
 
@@ -24,6 +26,9 @@ public class App extends Application {
                 .build();
 
         applicationComponent.inject(this);
+
+        // A key entered in Settings wins over the build-time key.
+        ApiKeyInterceptor.setKeyOverride(LibraryStore.get(this).getTmdbKeyOverride());
     }
 
     public static App instance() {

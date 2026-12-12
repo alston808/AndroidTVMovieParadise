@@ -36,6 +36,7 @@ public class HttpClientModule {
     public static final String POSTER_URL      = "https://image.tmdb.org/t/p/w500/";
     public static final String PROFILE_URL     = "https://image.tmdb.org/t/p/w342/";
     public static final String PROVIDER_LOGO_URL = "https://image.tmdb.org/t/p/w92/";
+    public static final String STILL_URL       = "https://image.tmdb.org/t/p/w300/";
     public static final String API_URL         = "https://api.themoviedb.org/3/";
     public static final String NOW_PLAYING     = "movie/now_playing";
     public static final String POPULAR         = "movie/popular";
