@@ -61,6 +61,10 @@
     <string name="watch_error_no_id">This title has no ID, so it cannot be played.</string>
     <string name="watch_retry">Try again</string>
     <string name="watch_reload">Reload</string>
+    <string name="watch_play">Play</string>
+    <string name="watch_pause">Pause</string>
+    <string name="watch_back10">-10s</string>
+    <string name="watch_forward10">+10s</string>
     <string name="watch_back">Back</string>
 
     <!-- Settings -->

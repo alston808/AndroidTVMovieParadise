@@ -261,7 +261,8 @@ Run before finishing:
 - Home rows load from TMDB with posters and backdrops; D-pad right into a row, OK on a poster opens the details screen; details shows a PLAY button.
 - PLAY opens the CineSrc embed inside the app: the page loads its own "Fetching Media / Trying streaming servers" screen over the film artwork, with no browser chrome.
 - Back from the player returns to the details screen, and Back again returns to Home.
-- The Reload chip does not hold focus while the page is up. Up from the page moves the focus ring to Reload, and OK reloads the page.
+- The player has its own control bar: time, -10s, Play/Pause, +10s and Reload. Up from the picture opens it, Down goes back to the page, and it fades out when it is not used.
+- The page turns its subtitles on by itself and draws them over the middle of the picture, so the app keeps text tracks hidden.
 - TV details: the seasons row switches seasons (Season 2 loads its own episodes), and the episode row shows still, number, title and runtime.
 - Season 2, episode 3 pressed on the TV loads `https://cinesrc.st/embed/tv/22980?s=2&e=3&color=%23e50914&autoplay=true&autonext=true&seek=10&back=close&continueprompt=true`.
 - The last season and episode survive a restart: reopening the show and pressing PLAY went straight to season 2, episode 3.

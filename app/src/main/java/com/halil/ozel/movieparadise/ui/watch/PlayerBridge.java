@@ -113,6 +113,22 @@ public final class PlayerBridge {
                 + "function handle(e){var p=normalize(e&&e.data);if(p){send(p);}}"
                 + "window.addEventListener('message',handle,false);"
                 + "document.addEventListener('message',handle,false);"
+                // The page turns subtitles on by itself and draws them over the middle of the
+                // picture. Keep them off: hide the caption layer and any showing text track.
+                + "function muteCaptions(){"
+                + "var v=document.querySelector('video');"
+                + "if(v&&v.textTracks){for(var i=0;i<v.textTracks.length;i++){"
+                + "var t=v.textTracks[i];if(t&&t.mode==='showing'){t.mode='hidden';}}}"
+                + "}"
+                + "function hideCues(){"
+                + "if(document.getElementById('tvflix-no-captions')){return;}"
+                + "if(!document.head){return;}"
+                + "var s=document.createElement('style');s.id='tvflix-no-captions';"
+                + "s.textContent=\"video::cue{visibility:hidden!important}"
+                + "[class*='subtitle'],[class*='caption'],"
+                + ".vjs-text-track-display,.shaka-text-container,.plyr__captions{display:none!important}\";"
+                + "document.head.appendChild(s);}"
+                + "hideCues();muteCaptions();setInterval(muteCaptions,2000);"
                 + "var v=document.querySelector('video');"
                 + "if(v){v.addEventListener('timeupdate',function(){"
                 + "if(v.duration>0){send({type:'timeupdate',currentTime:v.currentTime,duration:v.duration});}});"
@@ -120,6 +136,40 @@ public final class PlayerBridge {
                 + "v.addEventListener('playing',function(){send({type:'play'});});"
                 + "v.addEventListener('error',function(){send({type:'error',message:'video element error'});});}"
                 + "})();";
+    }
+
+    /** Asks the player to start. Falls back to the video element when the page ignores it. */
+    public static String playScript() {
+        return commandPrefix("play") + "try{var v=document.querySelector('video');if(v&&v.paused){v.play();}}catch(e){}" + commandSuffix();
+    }
+
+    /** Asks the player to pause. */
+    public static String pauseScript() {
+        return commandPrefix("pause") + "try{var v=document.querySelector('video');if(v&&!v.paused){v.pause();}}catch(e){}" + commandSuffix();
+    }
+
+    /** Jumps the player forward or back by {@code seconds}. */
+    public static String seekScript(int seconds) {
+        return commandPrefix("seek", "[" + seconds + "]")
+                + "try{var v=document.querySelector('video');"
+                + "if(v&&v.duration>0){v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+("
+                + seconds + ")));}}catch(e){}"
+                + commandSuffix();
+    }
+
+    private static String commandPrefix(String command) {
+        return commandPrefix(command, "[]");
+    }
+
+    private static String commandPrefix(String command, String args) {
+        return "(function(){var m={type:'cinesrc:command',command:'" + command + "',args:" + args + "};"
+                + "try{window.postMessage(m,'*');}catch(e){}"
+                + "try{var f=document.querySelector('iframe');"
+                + "if(f&&f.contentWindow){f.contentWindow.postMessage(m,'*');}}catch(e){}";
+    }
+
+    private static String commandSuffix() {
+        return "})();";
     }
 
     /** Message that asks the page to pause before the activity closes. */

@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.ConsoleMessage;
@@ -28,6 +29,8 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import java.util.Locale;
+
 import com.halil.ozel.movieparadise.R;
 import com.halil.ozel.movieparadise.data.library.ContinueItem;
 import com.halil.ozel.movieparadise.data.library.LibraryStore;
@@ -44,6 +47,8 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
     private static final String TAG = "WatchActivity";
     private static final long SAVE_INTERVAL_MS = 10_000L;
     private static final long FOCUS_DELAY_MS = 200L;
+    /** How long the Reload chip stays on screen after the page loads. */
+    private static final long RELOAD_HIDE_DELAY_MS = 4_000L;
 
     private WebView webView;
     private FrameLayout webContainer;
@@ -51,7 +56,10 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
     private View loadingOverlay;
     private View errorOverlay;
     private TextView errorMessage;
-    private TextView reloadButton;
+    private View controls;
+    private TextView playPauseButton;
+    private TextView timeLabel;
+    private boolean playing;
     private ProgressBar progressBar;
 
     private LibraryStore libraryStore;
@@ -77,6 +85,16 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
         }
     };
 
+    private final Runnable hideControlsRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (controls == null || controls.hasFocus()) {
+                return;
+            }
+            controls.animate().alpha(0f).setDuration(250L).start();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -91,8 +109,29 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
         loadingOverlay = findViewById(R.id.watch_loading);
         errorOverlay = findViewById(R.id.watch_error);
         errorMessage = findViewById(R.id.watch_error_message);
-        reloadButton = findViewById(R.id.watch_reload);
+        controls = findViewById(R.id.watch_controls);
+        playPauseButton = findViewById(R.id.watch_play_pause);
+        timeLabel = findViewById(R.id.watch_time);
         progressBar = findViewById(R.id.watch_progress);
+
+        // The bar stays out of the way during playback, and comes back when focus reaches it.
+        controls.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                showControls(true);
+            } else {
+                showControls(false);
+            }
+        });
+
+        playPauseButton.setOnClickListener(v -> togglePlayback());
+        findViewById(R.id.watch_back10).setOnClickListener(v -> {
+            seekBy(-10);
+            showControls(false);
+        });
+        findViewById(R.id.watch_forward10).setOnClickListener(v -> {
+            seekBy(10);
+            showControls(false);
+        });
 
         libraryStore = LibraryStore.get(this);
 
@@ -122,13 +161,20 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
 
         configureWebView();
 
-        reloadButton.setOnClickListener(v -> loadPlayer());
+        findViewById(R.id.watch_reload).setOnClickListener(v -> loadPlayer());
         findViewById(R.id.watch_retry).setOnClickListener(v -> loadPlayer());
         findViewById(R.id.watch_back).setOnClickListener(v -> finishPlayback());
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (controls != null && controls.getAlpha() > 0.5f && controls.hasFocus()) {
+                    showControls(false);
+                    if (webView != null) {
+                        webView.requestFocus();
+                    }
+                    return;
+                }
                 finishPlayback();
             }
         });
@@ -171,7 +217,8 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
         errorOverlay.setVisibility(View.GONE);
         loadingOverlay.setVisibility(View.VISIBLE);
         webView.setVisibility(View.VISIBLE);
-        reloadButton.setVisibility(View.VISIBLE);
+        controls.setVisibility(View.VISIBLE);
+        showControls(true);
         String url = buildUrl();
         Log.d(TAG, "Loading " + url);
         webView.loadUrl(url);
@@ -206,7 +253,8 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 fullscreenContainer.setVisibility(View.VISIBLE);
                 webContainer.setVisibility(View.GONE);
-                reloadButton.setVisibility(View.GONE);
+                handler.removeCallbacks(hideControlsRunnable);
+                controls.setVisibility(View.GONE);
             }
 
             @Override
@@ -214,7 +262,8 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
                 fullscreenContainer.removeAllViews();
                 fullscreenContainer.setVisibility(View.GONE);
                 webContainer.setVisibility(View.VISIBLE);
-                reloadButton.setVisibility(View.VISIBLE);
+                controls.setVisibility(View.VISIBLE);
+                showControls(false);
                 if (webView != null) {
                     webView.requestFocus();
                 }
@@ -244,6 +293,7 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
                 view.evaluateJavascript(PlayerBridge.script(), null);
                 // The page keeps the D-pad; Up from it reaches the Reload chip.
                 view.postDelayed(view::requestFocus, FOCUS_DELAY_MS);
+                showControls(false);
             }
 
             @Override
@@ -259,12 +309,65 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
         // Give the page the D-pad, and make the reload chip reachable from it.
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
-        webView.setNextFocusUpId(R.id.watch_reload);
-        webView.setNextFocusRightId(R.id.watch_reload);
+        webView.setNextFocusUpId(R.id.watch_play_pause);
+        webView.setNextFocusDownId(R.id.watch_play_pause);
+        webView.setNextFocusRightId(R.id.watch_play_pause);
+    }
+
+    /**
+     * Shows the control bar at full opacity. With {@code keep} it stays; otherwise it fades
+     * out again after a few seconds, so it does not sit over the video.
+     */
+    private void showControls(boolean keep) {
+        if (controls == null) {
+            return;
+        }
+        handler.removeCallbacks(hideControlsRunnable);
+        controls.animate().cancel();
+        controls.setAlpha(1f);
+        if (!keep) {
+            handler.postDelayed(hideControlsRunnable, RELOAD_HIDE_DELAY_MS);
+        }
+    }
+
+    private void togglePlayback() {
+        if (webView == null) {
+            return;
+        }
+        webView.evaluateJavascript(
+                playing ? PlayerBridge.pauseScript() : PlayerBridge.playScript(), null);
+        playing = !playing;
+        updatePlayPauseLabel();
+        showControls(false);
+    }
+
+    private void seekBy(int seconds) {
+        if (webView == null) {
+            return;
+        }
+        webView.evaluateJavascript(PlayerBridge.seekScript(seconds), null);
+    }
+
+    private void updatePlayPauseLabel() {
+        if (playPauseButton != null) {
+            playPauseButton.setText(playing ? R.string.watch_pause : R.string.watch_play);
+        }
+    }
+
+    private void updateTimeLabel() {
+        if (timeLabel == null) {
+            return;
+        }
+        long total = Math.max(0L, positionMs / 1000L);
+        timeLabel.setText(String.format(Locale.US, "%d:%02d", total / 60L, total % 60L));
     }
 
     private void showError(String message) {
         errorOverlay.setVisibility(View.VISIBLE);
+        if (controls != null) {
+            controls.setVisibility(View.VISIBLE);
+            showControls(true);
+        }
         loadingOverlay.setVisibility(View.GONE);
         progressBar.setVisibility(View.GONE);
         if (!TextUtils.isEmpty(message)) {
@@ -315,6 +418,7 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
             if (newDurationMs > 0L) {
                 durationMs = newDurationMs;
             }
+            updateTimeLabel();
             if (loadingOverlay.getVisibility() == View.VISIBLE) {
                 loadingOverlay.setVisibility(View.GONE);
             }
@@ -326,12 +430,18 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
 
     @Override
     public void onPauseCommand() {
-        runOnUiThread(this::persistProgress);
+        runOnUiThread(() -> {
+            playing = false;
+            updatePlayPauseLabel();
+            persistProgress();
+        });
     }
 
     @Override
     public void onPlaying() {
         runOnUiThread(() -> {
+            playing = true;
+            updatePlayPauseLabel();
             loadingOverlay.setVisibility(View.GONE);
             progressBar.setVisibility(View.GONE);
         });
@@ -343,6 +453,27 @@ public class WatchActivity extends AppCompatActivity implements PlayerBridge.Lis
             persistProgress();
             showError(getString(R.string.watch_error_body));
         });
+    }
+
+    /**
+     * Up from the player opens the control bar; Down puts the D-pad back on the page. The page
+     * itself owns the D-pad, so the keys are taken here before the WebView sees them.
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && webView != null && controls != null) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && webView.hasFocus()) {
+                showControls(true);
+                playPauseButton.requestFocus();
+                return true;
+            }
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && controls.hasFocus()) {
+                showControls(false);
+                webView.requestFocus();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     // ---------------------------------------------------------------- lifecycle
